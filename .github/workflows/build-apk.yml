@@ -4,7 +4,8 @@ name: Build TabahiCord APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
@@ -20,19 +21,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 35
+      - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "platform-tools"
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build TabahiCord
+      - name: Build APK
         working-directory: TabahiCord_V1_SRC
         run: gradle --no-daemon assembleDebug
 
@@ -41,4 +44,4 @@ jobs:
         with:
           name: TabahiCord-V1-APK
           path: TabahiCord_V1_SRC/app/build/outputs/apk/debug/*.apk
-          
+
