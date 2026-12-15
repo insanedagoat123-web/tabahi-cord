@@ -4,41 +4,69 @@ name: Build TabahiCord APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 35
+      - name: Accept Android Licenses
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDKMANAGER=$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)
+          yes | "$SDKMANAGER" --licenses || true
 
-      - name: Setup Gradle 8.9
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME" -type f -name sdkmanager -print -quit)
+          "$SDKMANAGER" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "platform-tools"
+
+      - name: Extract Source ZIP
+        run: |
+          unzip -q TabahiCord_V1_Loudness_Update.zip -d source
+
+      - name: Find Android Project
+        run: |
+          SETTINGS=$(find source -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "Android Gradle project not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build TabahiCord
-        working-directory: TabahiCord_V1_SRC
-        run: gradle --no-daemon assembleDebug
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TabahiCord-V1-APK
-          path: TabahiCord_V1_SRC/app/build/outputs/apk/debug/*.apk
+          name: TabahiCord-APK
+          path: source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           
